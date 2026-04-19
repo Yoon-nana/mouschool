@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧙 마우스 마법사 학교</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --purple-dark: #0d0a1f;
+  --purple-mid: #1a1040;
+  --purple-light: #2d1b69;
+  --gold: #ffd700;
+  --gold-light: #ffe566;
+  --pink: #ff6eb4;
+  --cyan: #00e5ff;
+  --green: #00ff88;
+  --white: #ffffff;
+  --shadow-glow: 0 0 20px rgba(255,215,0,0.5);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: var(--purple-dark);
+  color: var(--white);
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+  cursor: none;
+}
+
+/* ─── 커스텀 커서 ─── */
+#cursor {
+  position: fixed; pointer-events: none; z-index: 9999;
+  width: 32px; height: 32px; margin: -16px 0 0 -16px;
+  transition: transform 0.1s;
+}
+#cursor.clicking { transform: scale(0.7); }
+
+/* ─── 파티클 캔버스 ─── */
+#particleCanvas {
+  position: fixed; top:0; left:0; pointer-events:none; z-index: 100;
+}
+
+/* ─── 화면 공통 ─── */
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.5s;
+}
+.screen.active { opacity: 1; pointer-events: all; }
+
+/* ─── 별 배경 ─── */
+#starsBg {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  overflow: hidden;
+}
+.star-dot {
+  position: absolute; border-radius: 50%;
+  background: white; animation: twinkle var(--dur) ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,100% { opacity:0.2; transform:scale(1); }
+  50% { opacity:1; transform:scale(1.5); }
+}
+
+/* ─── 인트로 화면 ─── */
+#introScreen {
+  background: radial-gradient(ellipse at center, #1a1040 0%, #0d0a1f 100%);
+  z-index: 10;
+}
+.intro-title {
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 900;
+  text-align: center;
+  background: linear-gradient(135deg, var(--gold) 0%, var(--pink) 50%, var(--cyan) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  animation: titleFloat 3s ease-in-out infinite;
+  margin-bottom: 1rem;
+}
+@keyframes titleFloat {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.intro-sub {
+  font-size: clamp(1rem, 2.5vw, 1.4rem);
+  color: #c8b8ff;
+  margin-bottom: 2.5rem;
+  text-align: center;
+}
+.wizard-char {
+  font-size: clamp(4rem, 10vw, 8rem);
+  animation: wizardBob 2s ease-in-out infinite;
+  margin-bottom: 1.5rem;
+}
+@keyframes wizardBob {
+  0%,100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-15px) rotate(3deg); }
+}
+.start-btn {
+  padding: 1rem 3rem;
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  font-weight: 900;
+  font-family: 'Noto Sans KR', sans-serif;
+  border: none; border-radius: 50px;
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  color: white; cursor: none;
+  box-shadow: 0 0 30px rgba(124,58,237,0.6), 0 0 60px rgba(219,39,119,0.3);
+  transition: transform 0.2s, box-shadow 0.2s;
+  animation: btnPulse 2s ease-in-out infinite;
+}
+@keyframes btnPulse {
+  0%,100% { box-shadow: 0 0 30px rgba(124,58,237,0.6), 0 0 60px rgba(219,39,119,0.3); }
+  50% { box-shadow: 0 0 50px rgba(124,58,237,0.9), 0 0 100px rgba(219,39,119,0.5); }
+}
+.start-btn:hover { transform: scale(1.07); }
+.start-btn:active { transform: scale(0.95); }
+
+/* ─── HUD (진행바) ─── */
+#hud {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  padding: 0.5rem 1.5rem;
+  display: flex; align-items: center; gap: 1rem;
+  background: rgba(13,10,31,0.85);
+  border-bottom: 1px solid rgba(255,215,0,0.2);
+  backdrop-filter: blur(10px);
+  opacity: 0; transition: opacity 0.5s;
+}
+#hud.visible { opacity: 1; }
+.hud-stage-info {
+  font-size: 1rem; font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+  min-width: 120px;
+}
+.hud-bar-wrap {
+  flex: 1; height: 20px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 10px; overflow: hidden;
+  border: 1px solid rgba(255,215,0,0.3);
+}
+.hud-bar-fill {
+  height: 100%; border-radius: 10px;
+  background: linear-gradient(90deg, #7c3aed, #ffd700, #00ff88);
+  transition: width 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  width: 0%;
+}
+.hud-score {
+  font-size: 1rem; font-weight: 900;
+  color: var(--gold-light);
+  white-space: nowrap;
+  min-width: 80px;
+  text-align: right;
+}
+.hud-items {
+  display: flex; gap: 0.3rem; font-size: 1.4rem;
+}
+.hud-item { opacity: 0.2; transition: opacity 0.4s, transform 0.4s; }
+.hud-item.earned { opacity: 1; animation: itemEarn 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes itemEarn {
+  0% { transform: scale(0) rotate(-30deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* ─── 스테이지 화면 공통 ─── */
+.stage-screen {
+  z-index: 10;
+  padding-top: 60px;
+  width: 100%; height: 100%;
+}
+.stage-title {
+  position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  font-weight: 900;
+  text-align: center;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255,215,0,0.5);
+  pointer-events: none;
+  z-index: 20;
+}
+.stage-hint {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 20px;
+  padding: 0.5rem 1.5rem;
+  font-size: clamp(0.9rem, 2vw, 1.1rem);
+  color: #c8b8ff;
+  pointer-events: none;
+  z-index: 20;
+  backdrop-filter: blur(5px);
+  animation: hintFloat 3s ease-in-out infinite;
+}
+@keyframes hintFloat {
+  0%,100%{transform:translateX(-50%) translateY(0);}
+  50%{transform:translateX(-50%) translateY(-5px);}
+}
+
+/* ─── 스테이지 전환 오버레이 ─── */
+#stageTransition {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, #2d1b69 0%, #0d0a1f 100%);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.4s;
+}
+#stageTransition.show { opacity: 1; pointer-events: all; }
+.transition-emoji { font-size: 5rem; animation: transEmoji 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes transEmoji { from{transform:scale(0) rotate(-180deg);}to{transform:scale(1) rotate(0);} }
+.transition-title {
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-weight: 900;
+  color: var(--gold);
+  margin: 1rem 0 0.5rem;
+  text-align: center;
+}
+.transition-sub {
+  font-size: clamp(1rem, 2.5vw, 1.4rem);
+  color: #c8b8ff;
+  text-align: center;
+}
+.item-earned-display {
+  margin-top: 1.5rem;
+  font-size: 4rem;
+  animation: itemFloat 1s ease-in-out infinite;
+}
+@keyframes itemFloat{0%,100%{transform:translateY(0) rotate(-5deg);}50%{transform:translateY(-10px) rotate(5deg);}}
+
+/* ─── STAGE 1: 클릭 - 별똥별 ─── */
+#stage1 { background: radial-gradient(ellipse at top, #0f0a2e 0%, #0d0a1f 100%); }
+.click-star {
+  position: absolute;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  cursor: none;
+  transition: transform 0.1s;
+  animation: starFloat var(--dur) ease-in-out infinite;
+  z-index: 15;
+}
+.click-star:hover { transform: scale(1.15); }
+@keyframes starFloat {
+  0%,100%{transform:translateY(0) rotate(0deg);}
+  33%{transform:translateY(-8px) rotate(5deg);}
+  66%{transform:translateY(4px) rotate(-3deg);}
+}
+.click-star.popping {
+  animation: starPop 0.3s forwards;
+}
+@keyframes starPop {
+  0%{transform:scale(1);opacity:1;}
+  50%{transform:scale(1.8);opacity:0.5;}
+  100%{transform:scale(0);opacity:0;}
+}
+
+/* ─── STAGE 2: 더블클릭 - 동물 ─── */
+#stage2 { background: radial-gradient(ellipse at bottom, #0a1a0f 0%, #0d0a1f 100%); }
+.animal-card {
+  position: absolute;
+  width: 110px; height: 110px;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.07);
+  border: 2px solid rgba(255,255,255,0.15);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  cursor: none;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.animal-card:hover { box-shadow: 0 0 20px rgba(255,215,0,0.3); }
+.animal-emoji { font-size: 2.8rem; transition: transform 0.3s; }
+.animal-zzz {
+  font-size: 0.8rem; color: #aaa;
+  animation: zzzFloat 2s ease-in-out infinite;
+}
+@keyframes zzzFloat { 0%,100%{transform:translateY(0) translateX(0);opacity:0.5;} 50%{transform:translateY(-8px) translateX(5px);opacity:1;} }
+.animal-card.perking .animal-emoji { animation: perk 0.3s ease-out; }
+@keyframes perk { 0%{transform:scale(1);}50%{transform:scale(1.2) rotate(-10deg);}100%{transform:scale(1) rotate(0);} }
+.animal-card.waking { animation: wakeUp 0.5s forwards; }
+@keyframes wakeUp { 0%{transform:scale(1);}50%{transform:scale(1.4);} 100%{transform:scale(0);opacity:0;} }
+.single-click-hint {
+  position: absolute;
+  background: rgba(255,215,0,0.9);
+  color: #333;
+  border-radius: 12px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  pointer-events: none;
+  animation: hintPop 1.5s forwards;
+  white-space: nowrap;
+  z-index: 50;
+}
+@keyframes hintPop { 0%{opacity:0;transform:scale(0.5) translateY(0);}20%{opacity:1;transform:scale(1) translateY(-10px);}80%{opacity:1;}100%{opacity:0;transform:translateY(-30px);} }
+
+/* ─── STAGE 3: 드래그 ─── */
+#stage3 { background: radial-gradient(ellipse at center, #1a0a2e 0%, #0d0a1f 100%); }
+.cauldron {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 7rem;
+  filter: drop-shadow(0 0 20px rgba(0,229,255,0.5));
+  animation: cauldronBubble 2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 15;
+}
+@keyframes cauldronBubble { 0%,100%{transform:translate(-50%,-50%) scale(1);}50%{transform:translate(-50%,-55%) scale(1.03);} }
+.cauldron-zone {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 160px; height: 140px;
+  border-radius: 50%;
+  border: 3px dashed rgba(0,229,255,0.4);
+  animation: zoneGlow 2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 14;
+}
+@keyframes zoneGlow { 0%,100%{box-shadow:inset 0 0 30px rgba(0,229,255,0.1);}50%{box-shadow:inset 0 0 60px rgba(0,229,255,0.3);} }
+.ingredient {
+  position: absolute;
+  width: 70px; height: 70px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(255,255,255,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.2rem;
+  cursor: none;
+  z-index: 16;
+  transition: box-shadow 0.2s;
+}
+.ingredient:hover { box-shadow: 0 0 25px rgba(255,215,0,0.5); }
+.ingredient.dragging {
+  z-index: 300;
+  box-shadow: 0 0 40px rgba(255,215,0,0.8), 0 0 80px rgba(255,215,0,0.3);
+  transition: none;
+  pointer-events: none;
+}
+.ingredient.dropped { animation: dropIn 0.4s forwards; }
+@keyframes dropIn { 0%{transform:scale(1);}50%{transform:scale(1.5);}100%{transform:scale(0);opacity:0;} }
+
+/* ─── STAGE 4: 우클릭 ─── */
+#stage4 {
+  background: radial-gradient(ellipse at center, #1a1000 0%, #0d0a1f 100%);
+}
+.chest {
+  position: absolute;
+  font-size: 3.5rem;
+  cursor: none;
+  transition: transform 0.2s;
+  z-index: 15;
+  animation: chestGlow 3s ease-in-out infinite;
+}
+@keyframes chestGlow { 0%,100%{filter:drop-shadow(0 0 5px rgba(255,215,0,0.3));}50%{filter:drop-shadow(0 0 20px rgba(255,215,0,0.8));} }
+.chest:hover { transform: scale(1.1); }
+.chest.opening { animation: chestOpen 0.5s forwards; }
+@keyframes chestOpen { 0%{transform:scale(1);}30%{transform:scale(1.3) rotate(-5deg);}60%{transform:scale(1.5);}100%{transform:scale(0);opacity:0;} }
+#customMenu {
+  position: fixed;
+  background: linear-gradient(135deg, #2d1b69, #1a1040);
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  padding: 0.5rem;
+  z-index: 500;
+  box-shadow: 0 0 30px rgba(255,215,0,0.3), 0 10px 40px rgba(0,0,0,0.5);
+  display: none;
+  animation: menuPop 0.2s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes menuPop { from{transform:scale(0.8);opacity:0;}to{transform:scale(1);opacity:1;} }
+.menu-item {
+  padding: 0.7rem 1.5rem;
+  border-radius: 10px;
+  cursor: none;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--gold);
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.menu-item:hover { background: rgba(255,215,0,0.15); }
+.stage4-hint-img {
+  position: absolute; right: 20px; top: 80px;
+  font-size: 0.9rem; color: #c8b8ff;
+  text-align: center;
+  background: rgba(255,255,255,0.07);
+  border-radius: 12px;
+  padding: 0.7rem 1rem;
+  pointer-events: none;
+}
+
+/* ─── STAGE 5: 스크롤 ─── */
+#stage5 {
+  padding-top: 60px;
+  display: block;
+  overflow: hidden;
+}
+#scrollContainer {
+  width: 100%; height: calc(100vh - 60px);
+  overflow-y: scroll;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,215,0,0.3) transparent;
+  position: relative;
+}
+#scrollContainer::-webkit-scrollbar { width: 6px; }
+#scrollContainer::-webkit-scrollbar-track { background: transparent; }
+#scrollContainer::-webkit-scrollbar-thumb { background: rgba(255,215,0,0.3); border-radius: 3px; }
+#scrollWorld {
+  width: 100%;
+  position: relative;
+  background: linear-gradient(to bottom, #0d0a1f 0%, #0a1a2e 20%, #0a2a1a 40%, #1a0a2e 60%, #2a0a0a 80%, #0d0a1f 100%);
+}
+.scroll-item {
+  position: absolute;
+  font-size: 2.5rem;
+  animation: scrollItemFloat var(--dur, 3s) ease-in-out infinite;
+  transition: transform 0.2s, opacity 0.2s;
+  z-index: 15;
+}
+.scroll-item.collected { animation: collectPop 0.4s forwards; }
+@keyframes collectPop { 0%{transform:scale(1);}50%{transform:scale(2);}100%{transform:scale(0);opacity:0;} }
+@keyframes scrollItemFloat { 0%,100%{transform:translateX(0);}50%{transform:translateX(10px);} }
+#collectZone {
+  position: fixed;
+  left: 50%; transform: translateX(-50%);
+  width: 200px; height: 80px;
+  border-radius: 40px;
+  border: 3px solid rgba(255,215,0,0.6);
+  box-shadow: 0 0 30px rgba(255,215,0,0.2), inset 0 0 30px rgba(255,215,0,0.05);
+  pointer-events: none;
+  z-index: 30;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 700; color: rgba(255,215,0,0.7);
+  animation: zoneGlow 2s ease-in-out infinite;
+}
+.scroll-deco {
+  position: absolute;
+  pointer-events: none;
+  font-size: 1.5rem;
+  opacity: 0.3;
+}
+
+/* ─── 완료 화면 ─── */
+#completeScreen {
+  z-index: 10;
+  background: radial-gradient(ellipse at center, #1a1040 0%, #0d0a1f 100%);
+  flex-direction: column;
+  gap: 1rem;
+}
+.complete-wizard { font-size: clamp(4rem, 10vw, 7rem); animation: completeWizard 1s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes completeWizard { from{transform:scale(0) rotate(-180deg);}to{transform:scale(1) rotate(0);} }
+.complete-title {
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--gold), var(--pink), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-align: center;
+}
+.complete-items { display: flex; gap: 0.5rem; font-size: 2rem; margin: 0.5rem 0; }
+.complete-item { display: inline-block; }
+
+/* ─── 수료증 ─── */
+#certificate {
+  width: min(600px, 95vw);
+  background: linear-gradient(135deg, #1a0a3e, #0d1a3a);
+  border: 3px solid var(--gold);
+  border-radius: 24px;
+  padding: 2rem;
+  text-align: center;
+  box-shadow: 0 0 60px rgba(255,215,0,0.2);
+}
+.cert-title { font-size: 1.3rem; color: var(--gold); font-weight: 900; margin-bottom: 0.3rem; }
+.cert-name-area { margin: 1rem 0; }
+.cert-name-input {
+  background: rgba(255,255,255,0.1);
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  color: white;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-family: 'Noto Sans KR', sans-serif;
+  text-align: center;
+  padding: 0.5rem 1rem;
+  width: 200px;
+  outline: none;
+}
+.cert-name-input::placeholder { color: rgba(255,255,255,0.3); }
+.cert-text { font-size: 0.95rem; color: #c8b8ff; line-height: 1.8; }
+.cert-date { font-size: 0.8rem; color: rgba(255,255,255,0.4); margin-top: 0.5rem; }
+.print-btn {
+  margin-top: 0.8rem;
+  padding: 0.6rem 2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: 'Noto Sans KR', sans-serif;
+  border: none; border-radius: 30px;
+  background: linear-gradient(135deg, var(--gold), #ff8c00);
+  color: #1a0a3e; cursor: none;
+  transition: transform 0.2s;
+}
+.print-btn:hover { transform: scale(1.05); }
+
+/* ─── 캐릭터 가이드 버블 ─── */
+#guideBubble {
+  position: fixed;
+  bottom: 60px; left: 20px;
+  background: rgba(45,27,105,0.95);
+  border: 2px solid var(--gold);
+  border-radius: 20px;
+  padding: 0.8rem 1.2rem;
+  max-width: 280px;
+  font-size: 0.95rem;
+  color: white;
+  z-index: 60;
+  opacity: 0; pointer-events: none; transition: opacity 0.4s;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 20px rgba(255,215,0,0.2);
+}
+#guideBubble::before {
+  content: '🦉';
+  font-size: 1.5rem;
+  position: absolute;
+  bottom: -20px; left: 20px;
+}
+#guideBubble.show { opacity: 1; pointer-events: all; }
+
+/* ─── 성공 배너 ─── */
+.success-banner {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  border-radius: 30px;
+  padding: 1rem 2.5rem;
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-weight: 900;
+  color: white;
+  z-index: 400;
+  box-shadow: 0 0 60px rgba(124,58,237,0.5);
+  pointer-events: none;
+  text-align: center;
+}
+.success-banner.show {
+  animation: bannerShow 2s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+@keyframes bannerShow {
+  0%{transform:translate(-50%,-50%) scale(0);}
+  20%{transform:translate(-50%,-50%) scale(1.1);}
+  30%,70%{transform:translate(-50%,-50%) scale(1);}
+  100%{transform:translate(-50%,-50%) scale(0);opacity:0;}
+}
+
+/* ─── 반응형 ─── */
+@media (max-height: 600px) {
+  .wizard-char { font-size: 3rem; margin-bottom: 0.5rem; }
+  .start-btn { padding: 0.7rem 2rem; font-size: 1.2rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- 커스텀 커서 -->
+<div id="cursor">✨</div>
+
+<!-- 파티클 캔버스 -->
+<canvas id="particleCanvas"></canvas>
+
+<!-- 별 배경 -->
+<div id="starsBg"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-stage-info" id="hudStageInfo">스테이지 1/5</div>
+  <div class="hud-bar-wrap"><div class="hud-bar-fill" id="hudBar"></div></div>
+  <div class="hud-score" id="hudScore">⭐ 0</div>
+  <div class="hud-items">
+    <span class="hud-item" id="item0">🪄</span>
+    <span class="hud-item" id="item1">🎩</span>
+    <span class="hud-item" id="item2">🧥</span>
+    <span class="hud-item" id="item3">👟</span>
+    <span class="hud-item" id="item4">⚡</span>
+  </div>
+</div>
+
+<!-- 인트로 화면 -->
+<div class="screen active" id="introScreen">
+  <div class="wizard-char">🧙</div>
+  <div class="intro-title">마우스 마법사 학교</div>
+  <div class="intro-sub">마우스를 사용해 마법사가 되어보세요!</div>
+  <button class="start-btn" id="startBtn">✨ 입학하기 ✨</button>
+</div>
+
+<!-- 스테이지 1: 클릭 -->
+<div class="screen stage-screen" id="stage1">
+  <div class="stage-title">⭐ 미션 1 : 별똥별을 클릭하세요! ⭐</div>
+  <div class="stage-hint" id="hint1">💡 반짝이는 별을 <strong>클릭</strong>하세요!</div>
+</div>
+
+<!-- 스테이지 2: 더블클릭 -->
+<div class="screen stage-screen" id="stage2">
+  <div class="stage-title">🌙 미션 2 : 잠자는 동물을 깨워요! 🌙</div>
+  <div class="stage-hint" id="hint2">💡 동물을 <strong>빠르게 두 번</strong> 클릭하세요!</div>
+</div>
+
+<!-- 스테이지 3: 드래그 -->
+<div class="screen stage-screen" id="stage3">
+  <div class="stage-title">🌟 미션 3 : 재료를 냄비에 넣어요! 🌟</div>
+  <div class="cauldron">🫕</div>
+  <div class="cauldron-zone"></div>
+  <div class="stage-hint" id="hint3">💡 재료를 <strong>꾹 누른 채로 끌어서</strong> 냄비에 넣으세요!</div>
+</div>
+
+<!-- 스테이지 4: 우클릭 -->
+<div class="screen stage-screen" id="stage4">
+  <div class="stage-title">🎁 미션 4 : 보물상자를 열어요! 🎁</div>
+  <div class="stage4-hint-img">
+    마우스 오른쪽 버튼을<br>눌러보세요!<br>🖱️ ➡️ [보물 열기]
+  </div>
+  <div class="stage-hint" id="hint4">💡 상자를 <strong>오른쪽 버튼</strong>으로 클릭하세요!</div>
+</div>
+
+<!-- 스테이지 5: 스크롤 -->
+<div class="screen stage-screen" id="stage5">
+  <div class="stage-title">🏰 미션 5 : 마법탑을 탐험하세요! 🏰</div>
+  <div id="collectZone">✨ 마법 채집 구역 ✨</div>
+  <div id="scrollContainer">
+    <div id="scrollWorld"></div>
+  </div>
+</div>
+
+<!-- 완료 화면 -->
+<div class="screen" id="completeScreen">
+  <div class="complete-wizard" id="completeWizard">🧙</div>
+  <div class="complete-title">🎉 마우스 마법사 탄생! 🎉</div>
+  <div class="complete-items" id="completeItems">
+    <span class="complete-item">🪄</span>
+    <span class="complete-item">🎩</span>
+    <span class="complete-item">🧥</span>
+    <span class="complete-item">👟</span>
+    <span class="complete-item">⚡</span>
+  </div>
+  <div id="certificate">
+    <div class="cert-title">🏅 마우스 마법사 수료증 🏅</div>
+    <div class="cert-name-area">
+      <input class="cert-name-input" id="certName" placeholder="이름을 입력하세요" maxlength="10">
+    </div>
+    <div class="cert-text">
+      위 학생은 마우스 마법사 학교의<br>
+      <strong>클릭 · 더블클릭 · 드래그 · 우클릭 · 스크롤</strong><br>
+      모든 마법 기술을 완벽하게 익혔습니다!
+    </div>
+    <div class="cert-date" id="certDate"></div>
+    <button class="print-btn" id="printBtn">🖨️ 수료증 출력하기</button>
+  </div>
+</div>
+
+<!-- 스테이지 전환 오버레이 -->
+<div id="stageTransition">
+  <div class="transition-emoji" id="transEmoji">⭐</div>
+  <div class="transition-title" id="transTitle">훌륭해요!</div>
+  <div class="transition-sub" id="transSub">다음 미션을 시작합니다!</div>
+  <div class="item-earned-display" id="transItem">🪄</div>
+</div>
+
+<!-- 가이드 버블 -->
+<div id="guideBubble"></div>
+
+<!-- 커스텀 컨텍스트 메뉴 -->
+<div id="customMenu">
+  <div class="menu-item" id="menuOpenItem">🔮 보물 열기</div>
+  <div class="menu-item" style="color:#888;font-size:0.85rem;">❌ 닫기</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// 🎵 오디오 엔진
+// ═══════════════════════════════════════
+const Audio = (() => {
+  let ctx = null;
+  const get = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx; };
+
+  const play = (freq, type, dur, vol = 0.3, delay = 0) => {
+    try {
+      const c = get();
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.connect(g); g.connect(c.destination);
+      o.type = type; o.frequency.setValueAtTime(freq, c.currentTime + delay);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.5, c.currentTime + delay + dur);
+      g.gain.setValueAtTime(0, c.currentTime + delay);
+      g.gain.linearRampToValueAtTime(vol, c.currentTime + delay + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + delay + dur);
+      o.start(c.currentTime + delay); o.stop(c.currentTime + delay + dur + 0.05);
+    } catch(e){}
+  };
+
+  return {
+    pop: () => { play(600, 'sine', 0.15, 0.25); play(900, 'sine', 0.1, 0.15, 0.05); },
+    wake: () => { [400,500,600,800].forEach((f,i)=>play(f,'triangle',0.2,0.2,i*0.07)); },
+    drop: () => { play(300,'sine',0.3,0.3); play(500,'sine',0.2,0.2,0.1); play(700,'sine',0.15,0.2,0.2); },
+    open: () => { [500,700,900,1100].forEach((f,i)=>play(f,'square',0.15,0.15,i*0.06)); },
+    collect: () => { play(800,'sine',0.2,0.25); play(1200,'sine',0.15,0.15,0.1); },
+    stageComplete: () => {
+      const notes = [523,659,784,1047];
+      notes.forEach((f,i) => play(f,'triangle',0.4,0.3,i*0.12));
+      setTimeout(()=>notes.forEach((f,i)=>play(f,'triangle',0.3,0.2,i*0.08)),600);
+    },
+    fanfare: () => {
+      [261,329,392,523,659,784,1047].forEach((f,i)=>play(f,'triangle',0.5,0.3,i*0.1));
+    }
+  };
+})();
+
+// ═══════════════════════════════════════
+// ✨ 파티클 시스템
+// ═══════════════════════════════════════
+const Particles = (() => {
+  const canvas = document.getElementById('particleCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+
+  const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+  resize(); window.addEventListener('resize', resize);
+
+  const colors = ['#ffd700','#ff6eb4','#00e5ff','#00ff88','#ff8c00','#c084fc'];
+
+  const burst = (x, y, count = 20, big = false) => {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const speed = (big ? 6 : 3) + Math.random() * (big ? 8 : 5);
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (big ? 3 : 1),
+        life: 1,
+        decay: 0.02 + Math.random() * 0.02,
+        size: (big ? 8 : 4) + Math.random() * (big ? 8 : 4),
+        color: colors[Math.floor(Math.random() * colors.length)],
+        shape: Math.random() > 0.5 ? 'circle' : 'star'
+      });
+    }
+  };
+
+  const trail = (x, y) => {
+    if (Math.random() > 0.4) return;
+    particles.push({
+      x: x + (Math.random()-0.5)*10,
+      y: y + (Math.random()-0.5)*10,
+      vx: (Math.random()-0.5)*2,
+      vy: -Math.random()*2,
+      life: 0.8, decay: 0.05,
+      size: 3 + Math.random()*3,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      shape: 'circle'
+    });
+  };
+
+  const drawStar = (ctx, x, y, r) => {
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+      const a2 = a + Math.PI / 5;
+      if (i===0) ctx.moveTo(x + Math.cos(a)*r, y + Math.sin(a)*r);
+      else ctx.lineTo(x + Math.cos(a)*r, y + Math.sin(a)*r);
+      ctx.lineTo(x + Math.cos(a2)*r*0.4, y + Math.sin(a2)*r*0.4);
+    }
+    ctx.closePath();
+  };
+
+  let running = false;
+  const animate = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.15; p.vx *= 0.98;
+      p.life -= p.decay;
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      if (p.shape === 'star') { drawStar(ctx, p.x, p.y, p.size); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); }
+    });
+    ctx.globalAlpha = 1;
+    if (particles.length > 0 || running) requestAnimationFrame(animate);
+    else running = false;
+  };
+
+  return {
+    burst: (x, y, count, big) => { particles.push; burst(x,y,count,big); if(!running){running=true;animate();} },
+    trail,
+    startAnim: () => { if(!running){running=true;animate();} }
+  };
+})();
+
+// ═══════════════════════════════════════
+// 🎮 게임 상태
+// ═══════════════════════════════════════
+const State = {
+  currentStage: 0,
+  totalScore: 0,
+  itemsEarned: [],
+  stageItems: ['🪄','🎩','🧥','👟','⚡'],
+  stageNames: ['클릭','더블클릭','드래그','우클릭','스크롤'],
+};
+
+// ═══════════════════════════════════════
+// 🖱️ 커스텀 커서
+// ═══════════════════════════════════════
+const cursor = document.getElementById('cursor');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top = e.clientY + 'px';
+  Particles.trail(e.clientX, e.clientY);
+});
+document.addEventListener('mousedown', () => cursor.classList.add('clicking'));
+document.addEventListener('mouseup', () => cursor.classList.remove('clicking'));
+
+// 컨텍스트 메뉴 기본 방지
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// ═══════════════════════════════════════
+// ⭐ 배경 별 생성
+// ═══════════════════════════════════════
+const starsBg = document.getElementById('starsBg');
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement('div');
+  s.className = 'star-dot';
+  const size = 1 + Math.random() * 2.5;
+  s.style.cssText = `
+    width:${size}px;height:${size}px;
+    left:${Math.random()*100}%;top:${Math.random()*100}%;
+    --dur:${2+Math.random()*4}s;
+    animation-delay:${Math.random()*4}s;
+  `;
+  starsBg.appendChild(s);
+}
+
+// ═══════════════════════════════════════
+// 📺 화면 전환
+// ═══════════════════════════════════════
+const showScreen = (id) => {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) { el.classList.add('active'); }
+};
+
+// ═══════════════════════════════════════
+// 🦉 가이드 버블
+// ═══════════════════════════════════════
+let guideTimer = null;
+const showGuide = (msg, dur = 3000) => {
+  const el = document.getElementById('guideBubble');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(guideTimer);
+  guideTimer = setTimeout(() => el.classList.remove('show'), dur);
+};
+
+// ═══════════════════════════════════════
+// 📊 HUD 업데이트
+// ═══════════════════════════════════════
+const updateHUD = (progress, score, stageIdx) => {
+  document.getElementById('hudBar').style.width = `${progress * 100}%`;
+  document.getElementById('hudScore').textContent = `⭐ ${score}`;
+  document.getElementById('hudStageInfo').textContent = `스테이지 ${stageIdx + 1}/5`;
+};
+
+const earnItem = (idx) => {
+  const el = document.getElementById(`item${idx}`);
+  if (el) { el.classList.add('earned'); }
+};
+
+// ═══════════════════════════════════════
+// 🎭 스테이지 전환 연출
+// ═══════════════════════════════════════
+const stageTransitionData = [
+  { emoji:'🌟', title:'완벽해요!', sub:'마법봉을 얻었어요!', item:'🪄' },
+  { emoji:'🌈', title:'대단해요!', sub:'마법 모자를 얻었어요!', item:'🎩' },
+  { emoji:'💫', title:'훌륭해요!', sub:'마법 망토를 얻었어요!', item:'🧥' },
+  { emoji:'✨', title:'최고예요!', sub:'마법 신발을 얻었어요!', item:'👟' },
+  { emoji:'⚡', title:'완전 마법사!', sub:'마법 지팡이를 얻었어요!', item:'⚡' },
+];
+
+const showTransition = (stageIdx, callback) => {
+  const d = stageTransitionData[stageIdx];
+  const overlay = document.getElementById('stageTransition');
+  document.getElementById('transEmoji').textContent = d.emoji;
+  document.getElementById('transTitle').textContent = d.title;
+  document.getElementById('transSub').textContent = d.sub;
+  document.getElementById('transItem').textContent = d.item;
+
+  Audio.stageComplete();
+  Particles.burst(innerWidth/2, innerHeight/2, 40, true);
+  Particles.startAnim();
+
+  overlay.classList.add('show');
+  earnItem(stageIdx);
+
+  setTimeout(() => {
+    overlay.classList.remove('show');
+    callback();
+  }, 2500);
+};
+
+// ═══════════════════════════════════════
+// 🌟 STAGE 1 - 클릭 (별똥별)
+// ═══════════════════════════════════════
+const Stage1 = (() => {
+  const TOTAL = 15;
+  let count = 0, spawned = 0;
+  const stage = document.getElementById('stage1');
+  const starColors = ['#ffd700','#ff6eb4','#00e5ff','#c084fc','#00ff88','#ff8c00'];
+  const starEmojis = ['⭐','🌟','💫','✨','⚡'];
+
+  const spawnStar = () => {
+    if (spawned - count >= 8) return;
+    const el = document.createElement('div');
+    el.className = 'click-star';
+
+    const progress = count / TOTAL;
+    const size = Math.max(45, 90 - progress * 45);
+    const colorIdx = Math.floor(Math.random() * starColors.length);
+    const emoji = starEmojis[Math.floor(Math.random() * starEmojis.length)];
+
+    const pad = size;
+    const x = pad + Math.random() * (innerWidth - pad * 2);
+    const y = 120 + Math.random() * (innerHeight - 200);
+
+    el.style.cssText = `
+      left:${x}px; top:${y}px;
+      width:${size}px; height:${size}px;
+      font-size:${size * 0.6}px;
+      background: radial-gradient(circle, ${starColors[colorIdx]}33, transparent);
+      border: 2px solid ${starColors[colorIdx]}88;
+      box-shadow: 0 0 ${size/2}px ${starColors[colorIdx]}44;
+      --dur:${2+Math.random()*2}s;
+      animation-delay:${Math.random()*2}s;
+    `;
+    el.textContent = emoji;
+
+    el.addEventListener('click', (e) => {
+      if (el.classList.contains('popping')) return;
+      e.stopPropagation();
+      el.classList.add('popping');
+      Audio.pop();
+      Particles.burst(x, y, 15);
+      count++;
+      State.totalScore += 10;
+      updateHUD(count/TOTAL, State.totalScore, 0);
+      spawned--;
+      setTimeout(() => { if(el.parentNode) el.remove(); }, 300);
+      if (count >= TOTAL) {
+        setTimeout(() => Stage1.complete(), 400);
+      } else if (count === 5) {
+        showGuide('🌟 잘하고 있어요! 계속해봐요!');
+      } else if (count === 10) {
+        showGuide('💪 거의 다 됐어요! 조금만 더!');
+      }
+      if (count < TOTAL) setTimeout(spawnStar, 300);
+    });
+
+    stage.appendChild(el);
+    spawned++;
+  };
+
+  return {
+    init: () => {
+      count = 0; spawned = 0;
+      stage.querySelectorAll('.click-star').forEach(e=>e.remove());
+      updateHUD(0, State.totalScore, 0);
+      showGuide('반짝이는 별을 클릭해서 터트려요! 🌟');
+      for (let i = 0; i < 6; i++) setTimeout(spawnStar, i * 200);
+    },
+    complete: () => showTransition(0, () => { showScreen('stage2'); Stage2.init(); })
+  };
+})();
+
+// ═══════════════════════════════════════
+// 🌙 STAGE 2 - 더블클릭 (동물 깨우기)
+// ═══════════════════════════════════════
+const Stage2 = (() => {
+  const TOTAL = 8;
+  let count = 0;
+  const stage = document.getElementById('stage2');
+  const animals = [
+    {emoji:'🐱',name:'고양이'},{emoji:'🐶',name:'강아지'},
+    {emoji:'🐰',name:'토끼'},{emoji:'🐻',name:'곰'},
+    {emoji:'🐹',name:'햄스터'},{emoji:'🐸',name:'개구리'},
+    {emoji:'🐼',name:'판다'},{emoji:'🦊',name:'여우'},
+  ];
+
+  const getPositions = () => {
+    const positions = [];
+    const cols = 4, rows = 2;
+    const padX = 120, padY = 140;
+    const stepX = (innerWidth - padX * 2) / (cols - 1);
+    const stepY = (innerHeight - padY * 2) / (rows - 1);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++)
+        positions.push({ x: padX + c * stepX, y: padY + r * stepY });
+    return positions;
+  };
+
+  return {
+    init: () => {
+      count = 0;
+      stage.querySelectorAll('.animal-card').forEach(e=>e.remove());
+      updateHUD(0, State.totalScore, 1);
+      const positions = getPositions();
+
+      animals.forEach((animal, i) => {
+        const el = document.createElement('div');
+        el.className = 'animal-card';
+        const pos = positions[i];
+        el.style.cssText = `left:${pos.x-55}px;top:${pos.y-55}px;`;
+        el.innerHTML = `<div class="animal-emoji">${animal.emoji}</div><div class="animal-zzz">z z z...</div>`;
+
+        let lastClick = 0;
+        let singleTimer = null;
+
+        el.addEventListener('click', (e) => {
+          if (el.classList.contains('waking')) return;
+          e.stopPropagation();
+          const now = Date.now();
+          if (now - lastClick < 350) {
+            // 더블클릭
+            clearTimeout(singleTimer);
+            lastClick = 0;
+            el.classList.add('waking');
+            Audio.wake();
+            Particles.burst(pos.x, pos.y, 20);
+            count++;
+            State.totalScore += 20;
+            updateHUD(count/TOTAL, State.totalScore, 1);
+            setTimeout(() => { if(el.parentNode) el.remove(); }, 500);
+            if (count === 3) showGuide('🎉 잘하고 있어요! 더블클릭 마스터!');
+            if (count >= TOTAL) setTimeout(() => Stage2.complete(), 500);
+          } else {
+            // 싱글클릭
+            lastClick = now;
+            el.classList.add('perking');
+            setTimeout(() => el.classList.remove('perking'), 400);
+
+            const hint = document.createElement('div');
+            hint.className = 'single-click-hint';
+            hint.textContent = '두 번 빠르게 클릭! 🖱️';
+            hint.style.cssText = `left:${pos.x-70}px;top:${pos.y-90}px;`;
+            stage.appendChild(hint);
+            setTimeout(() => hint.remove(), 1500);
+
+            singleTimer = setTimeout(() => { lastClick = 0; }, 400);
+          }
+        });
+
+        stage.appendChild(el);
+      });
+
+      showGuide('동물들이 자고 있어요! 빠르게 두 번 클릭해서 깨워줘요! 🌙');
+    },
+    complete: () => showTransition(1, () => { showScreen('stage3'); Stage3.init(); })
+  };
+})();
+
+// ═══════════════════════════════════════
+// 🌟 STAGE 3 - 드래그 (냄비에 재료)
+// ═══════════════════════════════════════
+const Stage3 = (() => {
+  const TOTAL = 8;
+  let count = 0;
+  let dragging = null;
+  let dragOffX = 0, dragOffY = 0;
+  const stage = document.getElementById('stage3');
+  const ingredients = ['🍄','🌸','💎','🌿','🍯','🔮','🌙','⭐'];
+
+  const cauldronX = innerWidth / 2;
+  const cauldronY = innerHeight / 2;
+  const cauldronR = 100;
+
+  return {
+    init: () => {
+      count = 0; dragging = null;
+      stage.querySelectorAll('.ingredient').forEach(e=>e.remove());
+      updateHUD(0, State.totalScore, 2);
+
+      ingredients.forEach((emoji, i) => {
+        const el = document.createElement('div');
+        el.className = 'ingredient';
+
+        // 좌우 번갈아 배치
+        const side = i % 2 === 0 ? 'left' : 'right';
+        const row = Math.floor(i / 2);
+        const x = side === 'left'
+          ? 60 + Math.random() * 80
+          : innerWidth - 140 + Math.random() * 80;
+        const y = 130 + row * 130 + Math.random() * 40;
+
+        el.style.cssText = `left:${x}px;top:${y}px;`;
+        el.textContent = emoji;
+        el.dataset.origX = x;
+        el.dataset.origY = y;
+
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          dragging = el;
+          dragOffX = e.clientX - el.getBoundingClientRect().left;
+          dragOffY = e.clientY - el.getBoundingClientRect().top;
+          el.classList.add('dragging');
+          el.style.position = 'fixed';
+          el.style.left = (e.clientX - dragOffX) + 'px';
+          el.style.top = (e.clientY - dragOffY) + 'px';
+        });
+
+        stage.appendChild(el);
+      });
+
+      const onMove = (e) => {
+        if (!dragging) return;
+        dragging.style.left = (e.clientX - dragOffX) + 'px';
+        dragging.style.top = (e.clientY - dragOffY) + 'px';
+      };
+
+      const onUp = (e) => {
+        if (!dragging) return;
+        const el = dragging;
+        dragging = null;
+        el.classList.remove('dragging');
+
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(cx - cauldronX, cy - cauldronY);
+
+        if (dist < cauldronR) {
+          // 성공: 냄비에 넣기
+          el.style.left = (cauldronX - 35) + 'px';
+          el.style.top = (cauldronY - 35) + 'px';
+          el.classList.add('dropped');
+          Audio.drop();
+          Particles.burst(cauldronX, cauldronY, 15);
+          count++;
+          State.totalScore += 20;
+          updateHUD(count/TOTAL, State.totalScore, 2);
+          setTimeout(() => { if(el.parentNode) el.remove(); }, 400);
+          if (count === 3) showGuide('🍄 냄비에 잘 넣고 있어요! 마법 요리가 되고 있어요!');
+          if (count >= TOTAL) setTimeout(() => Stage3.complete(), 400);
+        } else {
+          // 실패: 원래 위치로
+          el.style.position = 'absolute';
+          el.style.left = el.dataset.origX + 'px';
+          el.style.top = el.dataset.origY + 'px';
+          el.style.transition = 'left 0.3s, top 0.3s';
+          setTimeout(() => el.style.transition = '', 300);
+        }
+      };
+
+      // 기존 리스너 제거 후 재등록
+      stage._onMove = onMove; stage._onUp = onUp;
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+
+      showGuide('재료를 꾹 누른 채로 냄비까지 끌어다 놓아요! 🫕');
+    },
+    complete: () => {
+      document.removeEventListener('mousemove', document.getElementById('stage3')._onMove);
+      document.removeEventListener('mouseup', document.getElementById('stage3')._onUp);
+      showTransition(2, () => { showScreen('stage4'); Stage4.init(); });
+    }
+  };
+})();
+
+// ═══════════════════════════════════════
+// 🎁 STAGE 4 - 우클릭 (보물상자)
+// ═══════════════════════════════════════
+const Stage4 = (() => {
+  const TOTAL = 6;
+  let count = 0;
+  let currentChest = null;
+  const stage = document.getElementById('stage4');
+  const menu = document.getElementById('customMenu');
+  const menuOpen = document.getElementById('menuOpenItem');
+
+  return {
+    init: () => {
+      count = 0; currentChest = null;
+      stage.querySelectorAll('.chest').forEach(e=>e.remove());
+      menu.style.display = 'none';
+      updateHUD(0, State.totalScore, 3);
+
+      const positions = [];
+      for (let i = 0; i < TOTAL; i++) {
+        positions.push({
+          x: 100 + Math.random() * (innerWidth - 200),
+          y: 130 + Math.random() * (innerHeight - 230)
+        });
+      }
+
+      positions.forEach((pos, i) => {
+        const el = document.createElement('div');
+        el.className = 'chest';
+        el.style.cssText = `left:${pos.x-30}px;top:${pos.y-30}px;animation-delay:${i*0.4}s;`;
+        el.textContent = '📦';
+
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          currentChest = el;
+          menu.style.display = 'block';
+          // 화면 밖으로 나가지 않게
+          const mx = Math.min(e.clientX, innerWidth - 160);
+          const my = Math.min(e.clientY, innerHeight - 80);
+          menu.style.left = mx + 'px';
+          menu.style.top = my + 'px';
+        });
+
+        stage.appendChild(el);
+      });
+
+      showGuide('보물상자 위에서 오른쪽 버튼을 눌러봐요! 비밀 메뉴가 나타나요! 🎁');
+
+      const closeMenu = (e) => {
+        if (!e.target.closest('#customMenu')) {
+          menu.style.display = 'none';
+          currentChest = null;
+        }
+      };
+      stage._closeMenu = closeMenu;
+      document.addEventListener('click', closeMenu);
+    },
+    openChest: () => {
+      if (!currentChest) return;
+      const el = currentChest;
+      const rect = el.getBoundingClientRect();
+      currentChest = null;
+      menu.style.display = 'none';
+
+      el.textContent = '🎉';
+      el.classList.add('opening');
+      Audio.open();
+      Particles.burst(rect.left + 30, rect.top + 30, 20, true);
+      count++;
+      State.totalScore += 25;
+      updateHUD(count/TOTAL, State.totalScore, 3);
+      setTimeout(() => { if(el.parentNode) el.remove(); }, 500);
+      if (count === 3) showGuide('🔮 우클릭 마스터! 나머지 상자도 열어봐요!');
+      if (count >= TOTAL) setTimeout(() => Stage4.complete(), 500);
+    },
+    complete: () => {
+      document.removeEventListener('click', document.getElementById('stage4')._closeMenu);
+      showTransition(3, () => { showScreen('stage5'); Stage5.init(); });
+    }
+  };
+})();
+
+// 메뉴 아이템 이벤트
+document.getElementById('menuOpenItem').addEventListener('click', () => Stage4.openChest());
+document.querySelectorAll('.menu-item')[1].addEventListener('click', () => {
+  document.getElementById('customMenu').style.display = 'none';
+});
+
+// ═══════════════════════════════════════
+// 🏰 STAGE 5 - 스크롤 (마법탑)
+// ═══════════════════════════════════════
+const Stage5 = (() => {
+  const TOTAL = 12;
+  let count = 0;
+  const container = document.getElementById('scrollContainer');
+  const world = document.getElementById('scrollWorld');
+  const collectZone = document.getElementById('collectZone');
+  const items = ['⭐','🌟','💎','🔮','🌸','💫','🍀','🦋','🌈','💜','✨','🎯','🌙','⚡'];
+  const decos = ['🌲','🌳','🏔️','⛰️','🌊','🌺','🌻','🌹'];
+
+  let scrollItems = [];
+  let collectTimer = null;
+
+  return {
+    init: () => {
+      count = 0;
+      world.innerHTML = '';
+      scrollItems = [];
+      container.scrollTop = 0;
+      updateHUD(0, State.totalScore, 4);
+
+      const worldH = Math.max(3500, innerHeight * 4);
+      world.style.height = worldH + 'px';
+
+      // 배경 섹션 색상
+      const sections = [
+        'linear-gradient(to bottom, #0d0a1f, #0a1a2e)',
+        'linear-gradient(to bottom, #0a1a2e, #0a2a1a)',
+        'linear-gradient(to bottom, #0a2a1a, #1a2a0a)',
+        'linear-gradient(to bottom, #1a2a0a, #2a1a0a)',
+        'linear-gradient(to bottom, #2a1a0a, #0d0a1f)',
+      ];
+      sections.forEach((bg, i) => {
+        const sec = document.createElement('div');
+        sec.style.cssText = `
+          position:absolute;left:0;right:0;
+          top:${i*(worldH/sections.length)}px;
+          height:${worldH/sections.length+1}px;
+          background:${bg};
+          pointer-events:none;
+        `;
+        world.appendChild(sec);
+      });
+
+      // 데코 요소들
+      for (let i = 0; i < 30; i++) {
+        const d = document.createElement('div');
+        d.className = 'scroll-deco';
+        d.style.cssText = `
+          left:${5+Math.random()*90}%;
+          top:${Math.random()*worldH}px;
+          font-size:${1+Math.random()*2}rem;
+        `;
+        d.textContent = decos[Math.floor(Math.random()*decos.length)];
+        world.appendChild(d);
+      }
+
+      // 수집 아이템들
+      // 수집 구역 중심(viewport 기준 → container 기준)
+      const _zCenter = innerHeight * 0.4 + 40;
+      const _containerH = innerHeight - 60;
+      // 각 아이템이 스크롤을 통해 반드시 수집 구역을 통과할 수 있는 Y 범위
+      const _safeMinY = _zCenter + 40;
+      const _safeMaxY = worldH - _containerH + _zCenter - 40;
+      for (let i = 0; i < TOTAL; i++) {
+        const el = document.createElement('div');
+        el.className = 'scroll-item';
+        const x = 15 + Math.random() * 70;
+        const y = _safeMinY + (i / TOTAL) * (_safeMaxY - _safeMinY) + Math.random() * 60;
+        el.style.cssText = `
+          left:${x}%;top:${y}px;
+          --dur:${2+Math.random()*2}s;
+          animation-delay:${Math.random()*2}s;
+          filter:drop-shadow(0 0 10px rgba(255,215,0,0.6));
+        `;
+        el.textContent = items[i % items.length];
+        el.dataset.collected = 'false';
+        scrollItems.push({ el, y });
+        world.appendChild(el);
+      }
+
+      // 수집 구역 위치 설정
+      const zoneTop = innerHeight * 0.4 + 60;
+      collectZone.style.top = zoneTop + 'px';
+
+      const checkCollection = () => {
+        const scrollTop = container.scrollTop;
+        const zoneCenter = zoneTop - 60 + 40; // 수집 구역 중심
+        const zoneRange = 60;
+
+        scrollItems.forEach(({el, y}) => {
+          if (el.dataset.collected === 'true') return;
+          const elScreenY = y - scrollTop;
+          if (Math.abs(elScreenY - zoneCenter) < zoneRange) {
+            el.dataset.collected = 'true';
+            el.classList.add('collected');
+            const rect = el.getBoundingClientRect();
+            Audio.collect();
+            Particles.burst(rect.left + 20, rect.top + 20, 12);
+            count++;
+            State.totalScore += 15;
+            updateHUD(count/TOTAL, State.totalScore, 4);
+            setTimeout(() => { if(el.parentNode) el.remove(); }, 400);
+            if (count === 4) showGuide('💫 잘하고 있어요! 위아래로 스크롤해봐요!');
+            if (count >= TOTAL) setTimeout(() => Stage5.complete(), 500);
+          }
+        });
+      };
+
+      container._checkCollection = checkCollection;
+      container.addEventListener('scroll', checkCollection);
+
+      showGuide('마우스 휠을 돌려서 탑을 탐험해요! ✨ 마법 채집 구역으로 아이템을 모아요!');
+    },
+    complete: () => {
+      container.removeEventListener('scroll', container._checkCollection);
+      showTransition(4, () => { showScreen('completeScreen'); showComplete(); });
+    }
+  };
+})();
+
+// ═══════════════════════════════════════
+// 🎓 완료 화면
+// ═══════════════════════════════════════
+const showComplete = () => {
+  document.getElementById('hud').classList.remove('visible');
+  Audio.fanfare();
+  Particles.burst(innerWidth/2, innerHeight/2, 60, true);
+
+  // 날짜
+  const d = new Date();
+  document.getElementById('certDate').textContent =
+    `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+
+  // 아이템 등장 애니메이션
+  const items = document.querySelectorAll('.complete-item');
+  items.forEach((item, i) => {
+    item.style.cssText = `opacity:0;transform:scale(0);transition:all 0.4s ${0.2+i*0.15}s cubic-bezier(0.34,1.56,0.64,1);`;
+    setTimeout(() => {
+      item.style.opacity = '1';
+      item.style.transform = 'scale(1)';
+    }, 50);
+  });
+
+  // 폭죽 연속
+  let fireworks = 0;
+  const fwInterval = setInterval(() => {
+    if (fireworks++ > 10) { clearInterval(fwInterval); return; }
+    Particles.burst(
+      100 + Math.random() * (innerWidth - 200),
+      50 + Math.random() * (innerHeight * 0.6),
+      25, true
+    );
+  }, 600);
+
+  showGuide('🎉 모든 마법 기술을 익혔어요! 이름을 입력하고 수료증을 받아봐요!', 5000);
+};
+
+document.getElementById('printBtn').addEventListener('click', () => {
+  const name = document.getElementById('certName').value || '___';
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`;
+
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <!DOCTYPE html><html lang="ko"><head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <title>마우스 마법사 수료증</title>
+    <style>
+      body { font-family:'Noto Sans KR',sans-serif; display:flex; justify-content:center; align-items:center; min-height:100vh; margin:0; background:#f0e6ff; }
+      .cert { width:600px; border:8px double #7c3aed; border-radius:24px; padding:3rem; text-align:center; background:white; box-shadow:0 10px 40px rgba(124,58,237,0.2); }
+      .cert-top { font-size:0.9rem; color:#7c3aed; letter-spacing:0.3em; margin-bottom:1rem; }
+      .cert-emoji { font-size:5rem; margin:1rem 0; }
+      .cert-title { font-size:2.2rem; font-weight:900; color:#1a0a3e; margin-bottom:1.5rem; }
+      .cert-name { font-size:2rem; font-weight:900; color:#7c3aed; border-bottom:3px solid #7c3aed; display:inline-block; padding:0 1rem 0.2rem; margin:0.5rem 0 1.5rem; }
+      .cert-body { font-size:1.1rem; color:#333; line-height:2; }
+      .cert-skills { display:flex; justify-content:center; gap:1rem; margin:1.5rem 0; font-size:1rem; }
+      .skill-badge { background:#f0e6ff; border:2px solid #7c3aed; border-radius:30px; padding:0.3rem 0.8rem; color:#7c3aed; font-weight:700; }
+      .cert-date { margin-top:2rem; color:#999; font-size:0.9rem; }
+      .cert-school { font-size:1rem; color:#7c3aed; font-weight:700; margin-top:0.5rem; }
+      @media print { body{background:white;} .cert{box-shadow:none;} }
+    </style></head><body>
+    <div class="cert">
+      <div class="cert-top">🌟 마우스 마법사 학교 🌟</div>
+      <div class="cert-emoji">🧙</div>
+      <div class="cert-title">수 료 증</div>
+      <div>위 학생</div>
+      <div class="cert-name">${name}</div>
+      <div class="cert-body">은(는) 마우스 마법사 학교의<br>모든 과정을 훌륭하게 수료하였으므로<br>이 증서를 드립니다.</div>
+      <div class="cert-skills">
+        <span class="skill-badge">🖱️ 클릭</span>
+        <span class="skill-badge">👆 더블클릭</span>
+        <span class="skill-badge">↕️ 드래그</span>
+        <span class="skill-badge">🔮 우클릭</span>
+        <span class="skill-badge">🌀 스크롤</span>
+      </div>
+      <div class="cert-date">${dateStr}</div>
+      <div class="cert-school">마우스 마법사 학교장 🦉</div>
+    </div>
+    <script>window.onload=()=>{window.print()}<\/script>
+    </body></html>
+  `);
+  win.document.close();
+});
+
+// ═══════════════════════════════════════
+// 🚀 게임 시작
+// ═══════════════════════════════════════
+document.getElementById('startBtn').addEventListener('click', () => {
+  Audio.pop();
+  Particles.burst(innerWidth/2, innerHeight/2, 30);
+  document.getElementById('hud').classList.add('visible');
+  showScreen('stage1');
+  setTimeout(() => Stage1.init(), 300);
+});
+
+// 전체화면 단축키
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'F11') { e.preventDefault(); }
+  if (e.key === 'f' || e.key === 'F') {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+    else document.exitFullscreen().catch(()=>{});
+  }
+});
+
+
+// 창 크기 변경 시 리사이즈
+window.addEventListener('resize', () => {
+  // 파티클 캔버스는 자동 리사이즈됨
+});
+
+// 오디오 컨텍스트 활성화 (첫 상호작용 시)
+document.addEventListener('click', () => {}, { once: true });
+</script>
+</body>
+</html>
